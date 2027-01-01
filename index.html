@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Contabilidad Vending</title>
+<meta name="claude:search" content="Aplicación de contabilidad para un negocio de vending de café y snacks. Permite registrar facturas emitidas, compras con IVA y recargo de equivalencia y recaudaciones por máquina, filtrar por fechas y exportar a CSV.">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>tailwind.config={theme:{extend:{colors:{teal:{50:'#eef4e8',600:'#7fab55',700:'#4f7a2c',800:'#3f6323',900:'#1f1f1f'}}}}}}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script>window.react=window.React</script>
+<script src="https://cdn.jsdelivr.net/npm/lucide-react@0.383.0/dist/umd/lucide-react.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{background:#f7f7f5;color:#161616;font-family:'Atkinson Hyperlegible',system-ui,sans-serif}.in{border:1px solid #c5d1cd;border-radius:8px;padding:8px 10px;background:#fff;width:100%}td,th{padding:10px 12px;white-space:nowrap}</style>
+</head><body><div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect}=React, L=LucideReact;
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
+const num=v=>parseFloat(String(v??'').replace(',','.'))||0;
+const eur=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'}).format(n||0);
+const fecha=d=>d.split('-').reverse().join('/');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const RE={21:5.2,10:1.4,4:0.5,0:0};
+const calc=x=>{const base=r2(num(x.base)),cuota=r2(base*num(x.iva)/100);
+ const re=x.cat==='Snack'&&x.tipo==='compras'?(x.reImp!==''&&x.reImp!=null?r2(num(x.reImp)):r2(base*num(x.rePct)/100)):0;
+ return{base,cuota,re,total:r2(base+cuota+re)}};
+const sum=(a,f)=>r2(a.reduce((s,x)=>s+f(x),0));
+const inv=(tipo,id,fecha,numero,quien,base,iva,cat,rePct)=>({tipo,id,fecha,numero,quien,base,iva,cat,rePct,reImp:''});
+const DEMO={
+ maquinas:[{id:'m1',nombre:'Oficina Centro'},{id:'m2',nombre:'Gimnasio Norte'}],
+ emitidas:[inv('emitidas','e1','2026-11-15','F-2026-001','Gimnasio Norte, alquiler de máquina',120,21),inv('emitidas','e2','2026-12-10','F-2026-002','Asesoría López, café para oficina',85,10)],
+ compras:[inv('compras','c1','2026-11-05','A-441','Cafés del Levante',200,10,'Café',0),inv('compras','c2','2026-12-03','S-118','Distribuciones Snack',150,10,'Snack',1.4),inv('compras','c3','2026-12-18','S-130','Bebidas Costa',90,21,'Snack',5.2)],
+ recaudaciones:[{id:'r1',fecha:'2026-11-30',maq:'m1',cat:'Café',importe:245.6},{id:'r2',fecha:'2026-12-15',maq:'m2',cat:'Snack',importe:312.4},{id:'r3',fecha:'2026-12-28',maq:'m1',cat:'Snack',importe:98.5}]};
+const KEY='vending-v1';
+const CLIENTES=['RESIDENCIA','MOGAR','DESGUACE','EUROMASTER','EME','HOTEL','IBAÑEZ','FERROVIAL','MERCEDES','UGENA','GIMNASIO','CARAVANAS','NUTRITIENDA','P&F','GOMA2','MERCADO','HIERROS','TALLER YUNCOS','DALPES','HIERROS SANTANDER'];
+const conClientes=d=>d.clientes?d:{...d,clientes:1,maquinas:[...d.maquinas,...CLIENTES.map((nombre,i)=>({id:'cl'+i,nombre})).filter(c=>!d.maquinas.some(m=>m.nombre.trim().toUpperCase()===c.nombre))]};
+const fix=d=>conClientes({...d,emitidas:d.emitidas.map(x=>({...x,linea:x.linea||{e1:'Snack',e2:'Café'}[x.id]||''}))});
+const tint=c=>c==='Snack'?'bg-[#b1cf95]':c==='Café'?'bg-[#fada7a]':'bg-white';
+const load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.maquinas)return fix(d)}catch(e){}return fix(DEMO)};
+
+const Card=({t,v,s,I,strong})=><div className={"rounded-xl p-4 border "+(/snack/i.test(t)?"bg-[#b1cf95] border-[#7fab55]":/caf[eé]/i.test(t)?"bg-[#fada7a] border-[#f6c344]":strong?"bg-white border-black border-2":"bg-white border-slate-200")}>
+ <div className="flex justify-between text-sm opacity-80"><span>{t}</span>{I&&<I size={18}/>}</div><div className="text-2xl sm:text-3xl font-bold mt-1 tabular-nums">{v}</div>{s&&<div className="text-sm opacity-70">{s}</div>}</div>;
+const Grid=({children})=><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
+const F=({t,children})=><label className="text-sm font-bold block">{t}<div className="font-normal mt-1">{children}</div></label>;
+const Del=({on})=>{const[a,set]=useState(false);return <button onClick={()=>a?on():set(true)} onBlur={()=>set(false)} className="p-1 text-red-700" aria-label="Eliminar">{a?'¿Eliminar?':<L.Trash2 size={17}/>}</button>};
+
+function Form({tipo,maquinas,edit,save,cancel}){
+ const blank={id:'',tipo,fecha:new Date().toLocaleDateString('sv'),numero:'',quien:'',base:'',iva:21,otro:false,cat:tipo==='compras'?'':'Café',linea:'',rePct:'',reImp:'',maq:maquinas[0]?.id||'',importe:''};
+ const[x,set]=useState(blank),[err,setErr]=useState('');
+ useEffect(()=>{set(edit?{...blank,...edit,otro:!(edit.iva in RE)}:blank);setErr('')},[edit]);
+ const up=o=>set(p=>({...p,...o}));
+ const inp=(k,p={})=><input className="in" value={x[k]} onChange={e=>up({[k]:e.target.value})} {...p}/>;
+ const c=calc(x), rec=tipo==='recaudaciones', mq=maquinas.some(m=>m.id===x.maq)?x.maq:maquinas[0]?.id||'';
+ const submit=e=>{e.preventDefault();
+  if(!x.fecha||(rec?!mq||num(x.importe)<=0:!x.numero.trim()||!x.quien.trim()||x.base===''||!x.cat||(tipo==='emitidas'&&!x.linea)))return setErr('Completa todos los campos, incluida la categoría y un importe válido.');
+  save({...x,id:x.id||uid(),...(rec?{maq:mq,importe:r2(num(x.importe))}:{base:c.base,iva:num(x.iva)})});set(blank);setErr('')};
+ return <form onSubmit={submit} className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+  <h2 className="font-bold text-lg">{edit?'Editar registro':rec?'Nueva recaudación':'Nueva factura'}</h2>
+  <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+   <F t="Fecha">{inp('fecha',{type:'date'})}</F>
+   {tipo==='emitidas'&&<F t="Categoría"><select className="in" value={x.linea} onChange={e=>up({linea:e.target.value})}><option value="">Elige…</option><option>Snack</option><option>Café</option></select></F>}
+   {tipo!=='emitidas'&&<F t="Categoría"><select className="in" value={x.cat} onChange={e=>{const cat=e.target.value;up({cat,rePct:cat==='Snack'?RE[x.iva]??0:0,reImp:''})}}>{tipo==='compras'&&<option value="">Elige…</option>}<option>Café</option><option>Snack</option></select></F>}
+   {rec?<><F t="Máquina / punto de venta"><select className="in" value={mq} onChange={e=>up({maq:e.target.value})}>{maquinas.map(m=><option key={m.id} value={m.id}>{m.nombre}</option>)}</select></F>
+    <F t="Importe total (€)">{inp('importe',{inputMode:'decimal'})}</F></>:<>
+    <F t="Nº de factura">{inp('numero')}</F>
+    <F t={tipo==='emitidas'?'Cliente / concepto':'Proveedor'}>{inp('quien')}</F>
+    <F t="Base imponible (€)">{inp('base',{inputMode:'decimal'})}</F>
+    <F t="Tipo de IVA"><select className="in" value={x.otro?'otro':x.iva} onChange={e=>{const v=e.target.value;v==='otro'?up({otro:true,rePct:0,reImp:''}):up({otro:false,iva:+v,rePct:RE[v],reImp:''})}}>{[0,4,10,21].map(v=><option key={v} value={v}>{v} %</option>)}<option value="otro">Personalizado…</option></select></F>
+    {x.otro&&<F t="IVA personalizado (%)">{inp('iva',{inputMode:'decimal'})}</F>}
+    {tipo==='compras'&&x.cat==='Snack'&&<><F t="R.E. (%)">{inp('rePct',{inputMode:'decimal',onChange:e=>up({rePct:e.target.value,reImp:''})})}</F>
+     <F t="Importe R.E. (€)">{inp('reImp',{inputMode:'decimal',placeholder:'Automático: '+eur(c.re)})}</F></>}
+   </>}
+  </div>
+  {!rec&&<p className="bg-teal-50 rounded-lg p-3">Cuota IVA <b>{eur(c.cuota)}</b>{x.cat==='Snack'&&tipo==='compras'&&<> | R.E. <b>{eur(c.re)}</b></>} | Total <b className="text-xl">{eur(c.total)}</b></p>}
+  {err&&<p role="alert" className="text-red-700">{err}</p>}
+  <div className="flex gap-2"><button className="bg-teal-800 text-white rounded-lg px-4 py-2 font-bold">{edit?'Guardar cambios':'Añadir'}</button>{edit&&<button type="button" onClick={cancel} className="px-4 py-2">Cancelar</button>}</div>
+ </form>}
+
+const Table=({head,rows,onEdit,onDel})=><div className="overflow-x-auto bg-white border border-slate-200 rounded-xl"><table className="w-full text-left tabular-nums">
+ <thead className="bg-slate-100 text-sm"><tr>{head.map(h=><th key={h}>{h}</th>)}<th>Acciones</th></tr></thead>
+ <tbody>{rows.length?rows.map(([x,cells])=><tr key={x.id} className={"border-t border-black/20 "+tint(x.tipo==='emitidas'?x.linea:x.cat)}>{cells.map((c,i)=><td key={i}>{c}</td>)}<td><button onClick={()=>onEdit(x)} className="p-1 mr-2" aria-label="Editar"><L.Pencil size={17}/></button><Del on={()=>onDel(x.id)}/></td></tr>):<tr><td colSpan={head.length+1}>No hay registros en este periodo. Añade uno o cambia las fechas.</td></tr>}</tbody></table></div>;
+
+function Machines({db,setDb}){
+ const[n,setN]=useState('');
+ const add=()=>{if(n.trim()){setDb(d=>({...d,maquinas:[...d.maquinas,{id:uid(),nombre:n.trim()}]}));setN('')}};
+ return <details className="bg-white border border-slate-200 rounded-xl p-4"><summary className="font-bold cursor-pointer">Gestionar máquinas ({db.maquinas.length})</summary>
+  <ul className="my-3 space-y-2">{db.maquinas.map(m=>{const used=db.recaudaciones.some(x=>x.maq===m.id);return <li key={m.id} className="flex gap-2 items-center"><input aria-label="Nombre de la máquina" className="in" value={m.nombre} onChange={e=>setDb(d=>({...d,maquinas:d.maquinas.map(y=>y.id===m.id?{...y,nombre:e.target.value}:y)}))}/>{used?<span className="text-sm text-slate-500 whitespace-nowrap">Con registros</span>:<Del on={()=>setDb(d=>({...d,maquinas:d.maquinas.filter(y=>y.id!==m.id)}))}/>}</li>})}</ul>
+  <div className="flex gap-2"><input className="in" placeholder="Nueva máquina o punto de venta" value={n} onChange={e=>setN(e.target.value)}/><button onClick={add} className="bg-teal-800 text-white rounded-lg px-4">Añadir</button></div></details>}
+
+function Trimestres({db,setDb,detalle}){
+ const años=[...new Set([...db.emitidas,...db.compras,...db.recaudaciones].map(x=>x.fecha.slice(0,4)))].sort().reverse();
+ const[sel,setSel]=useState(''),año=años.includes(sel)?sel:años[0]||String(new Date().getFullYear());
+ const tipos=db.ivaRec||{Snack:10,'Café':10};
+ const calcQ=q=>{const en=x=>x.fecha.slice(0,4)===año&&(q===null||q.includes(+x.fecha.slice(5,7)));
+  const E=db.emitidas.filter(en),C=db.compras.filter(en),R=db.recaudaciones.filter(en),base=a=>sum(a,x=>calc(x).base);
+  const rec=k=>r2(sum(R.filter(x=>x.cat===k),x=>x.importe)/(1+num(tipos[k])/100));
+  const ben=k=>r2(base(E.filter(x=>x.linea===k))+rec(k)-base(C.filter(x=>x.cat===k)));
+  const ing=r2(base(E)+rec('Snack')+rec('Café')),com=base(C);
+  return[ben('Snack'),ben('Café'),ing,com,r2(ing-com)]};
+ const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+ const tabla=(primera,filas)=><div className="overflow-x-auto bg-white border-2 border-black rounded-xl"><table className="w-full text-right tabular-nums"><thead><tr><th className="text-left">{primera}</th><th className="bg-[#7fab55]">Beneficio Snack</th><th className="bg-[#f6c344]">Beneficio Café</th><th>Ingresos netos</th><th>Compras netas</th><th>Beneficio neto</th></tr></thead>
+   <tbody>{filas.map(([t,q,total])=><tr key={t} className={"border-t border-black/20 "+(total?'font-bold bg-slate-100':'')}><td className="text-left">{t}</td>{calcQ(q).map((v,i)=><td key={i} className={(i===4?'font-bold text-lg ':'')+(v<0?'text-red-700':'')}>{eur(v)}</td>)}</tr>)}</tbody></table></div>;
+ const meses=ns=>ns.map(n=>[MESES[n-1],[n]]);
+ const T=[0,1,2,3].map(i=>[1,2,3].map(n=>i*3+n));
+ return <section className="space-y-3"><h2 className="font-bold text-lg">Beneficio neto por trimestre (sin impuestos)</h2>
+  <div className="flex flex-wrap gap-3"><F t="Año"><select className="in" value={año} onChange={e=>setSel(e.target.value)}>{(años.length?años:[año]).map(a=><option key={a}>{a}</option>)}</select></F>
+   {['Snack','Café'].map(k=><F key={k} t={'IVA incluido en recaudación '+k+' (%)'}><input className="in" inputMode="decimal" value={tipos[k]} onChange={e=>setDb(d=>({...d,ivaRec:{...tipos,[k]:e.target.value}}))}/></F>)}</div>
+  {tabla('Trimestre',[['T1 (ene–mar)',T[0]],['T2 (abr–jun)',T[1]],['T3 (jul–sep)',T[2]],['T4 (oct–dic)',T[3]],['Total año',null,true]])}
+  {detalle&&<><h2 className="font-bold text-lg pt-3">Beneficio neto mes a mes</h2>
+   {tabla('Mes',[...meses(T.flat()),['Total año',null,true]])}
+   {T.map((ns,i)=><div key={i} className="space-y-2 pt-3"><h2 className="font-bold text-lg">Trimestre {i+1}</h2>{tabla('Mes',[...meses(ns),['Total T'+(i+1),ns,true]])}</div>)}</>}
+ </section>}
+
+function App(){
+ const[db,setDb]=useState(load),[tab,setTab]=useState('panel'),[edit,setEdit]=useState(null),[ini,setIni]=useState(''),[fin,setFin]=useState(''),[maq,setMaq]=useState(''),[ask,setAsk]=useState(''),[msg,setMsg]=useState(''),[dl,setDl]=useState(null);
+ useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){setMsg('Este navegador no permite guardar los datos.')}},[db]);
+ useEffect(()=>{window.claude?.use?.('downloads').then(setDl)},[]);
+ const inR=x=>(!ini||x.fecha>=ini)&&(!fin||x.fecha<=fin);
+ const list=k=>db[k].filter(inR).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+ const E=list('emitidas'),C=list('compras'),R=list('recaudaciones');
+ const T=(a,k)=>sum(a,x=>calc(x)[k]);
+ const cafe=C.filter(x=>x.cat==='Café'),snack=C.filter(x=>x.cat==='Snack');
+ const rc=(a,cat)=>sum(a.filter(x=>!cat||x.cat===cat),x=>x.importe);
+ const name=id=>db.maquinas.find(m=>m.id===id)?.nombre||'Sin máquina';
+ const RM=R.filter(x=>!maq||x.maq===maq);
+ const save=x=>{setDb(d=>({...d,[tab]:d[tab].some(y=>y.id===x.id)?d[tab].map(y=>y.id===x.id?x:y):[...d[tab],x]}));setEdit(null);setMsg(inR(x)?'Registro guardado.':'Guardado, pero queda fuera del filtro de fechas.')};
+ const del=id=>{setDb(d=>({...d,[tab]:d[tab].filter(y=>y.id!==id)}));setEdit(null)};
+ const onEdit=x=>{setEdit(x);window.scrollTo(0,0)};
+ const month=v=>{if(!v){setIni('');setFin('');return}const[y,m]=v.split('-');setIni(v+'-01');setFin(v+'-'+new Date(+y,+m,0).getDate())};
+ const csv=async()=>{
+  const q=v=>{let s=typeof v==='number'?v.toFixed(2).replace('.',','):String(v??'');if(typeof v!=='number'&&/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+  const rows=[['Tipo','Fecha','Nº factura','Cliente/Proveedor/Máquina','Categoría','Base','IVA %','Cuota IVA','R.E.','Total'],
+   ...[...E,...C].map(x=>{const c=calc(x);return[x.tipo==='emitidas'?'Emitida':'Compra',fecha(x.fecha),x.numero,x.quien,x.tipo==='compras'?x.cat:x.linea,c.base,num(x.iva),c.cuota,c.re,c.total]}),
+   ...R.map(x=>['Recaudación',fecha(x.fecha),'',name(x.maq),x.cat,'','','','',x.importe])];
+  const data='\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n'),filename='contabilidad-vending.csv';
+  try{if(dl)await dl.save({filename,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=filename;a.click()}}catch(e){setMsg('No se ha completado la descarga.')}};
+ const[pend,setPend]=useState(null);
+ const backup=async()=>{const data=JSON.stringify(db),filename='copia-vending-'+new Date().toLocaleDateString('sv')+'.json';
+  try{if(dl)await dl.save({filename,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;a.click()}}catch(e){setMsg('No se ha podido guardar la copia.')}};
+ const cargar=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!['maquinas','emitidas','compras','recaudaciones'].every(k=>Array.isArray(d[k]))||!['emitidas','compras','recaudaciones'].every(k=>d[k].every(x=>typeof x?.fecha==='string')))throw 0;setPend(fix(d));setAsk('importar');setMsg('')}catch(err){setMsg('Ese archivo no es una copia válida. Elige el .json creado con «Guardar copia».')}};
+ const confirm=()=>{setDb(ask==='importar'?pend:ask==='borrar'?fix({maquinas:[],emitidas:[],compras:[],recaudaciones:[]}):fix(DEMO));setAsk('');setEdit(null);setMaq('')};
+ const tabs=[['panel','Resumen',L.LayoutDashboard],['emitidas','Facturas emitidas',L.FileText],['compras','Compras',L.ShoppingCart],['recaudaciones','Recaudaciones',L.Coins],['beneficios','Beneficios',L.TrendingUp]];
+ const form=<Form key={tab} tipo={tab} maquinas={db.maquinas} edit={edit} save={save} cancel={()=>setEdit(null)}/>;
+ const balance=r2(T(E,'total')+rc(R)-T(C,'total'));
+ const porMaq=db.maquinas.map(m=>({...m,c:rc(R.filter(x=>x.maq===m.id),'Café'),s:rc(R.filter(x=>x.maq===m.id),'Snack')}));
+ const max=Math.max(1,...porMaq.map(m=>m.c+m.s));
+ return <div className="md:flex min-h-screen">
+  <nav className="md:w-56 shrink-0 bg-white border-b md:border-r border-slate-200 p-3">
+   <div className="flex items-center gap-2 font-bold text-lg mb-3"><L.Coffee className="text-teal-800"/>Vending</div>
+   <div className="flex md:flex-col gap-1 overflow-x-auto">{tabs.map(([k,t,I])=><button key={k} onClick={()=>{setTab(k);setEdit(null);setMsg('')}} className={"flex gap-2 items-center rounded-lg px-3 py-2 whitespace-nowrap "+(tab===k?'bg-teal-800 text-white':'hover:bg-slate-100')}><I size={18}/>{t}</button>)}</div>
+  </nav>
+  <main className="flex-1 min-w-0 p-4 md:p-6 space-y-4">
+   <h1 className="text-2xl font-bold">{tabs.find(t=>t[0]===tab)[1]}</h1>
+   <div className="flex flex-wrap gap-3 items-end">
+    <F t="Mes"><input type="month" className="in" onChange={e=>month(e.target.value)}/></F>
+    <F t="Desde"><input type="date" className="in" value={ini} onChange={e=>setIni(e.target.value)}/></F>
+    <F t="Hasta"><input type="date" className="in" value={fin} onChange={e=>setFin(e.target.value)}/></F>
+    <button className="in !w-auto" onClick={()=>{setIni('');setFin('')}}>Ver todo</button>
+    <button className="in !w-auto flex gap-2 items-center" onClick={csv}><L.Download size={16}/>Exportar CSV</button>
+    <button className="in !w-auto flex gap-2 items-center" onClick={backup}><L.Save size={16}/>Guardar copia</button>
+    <label className="in !w-auto flex gap-2 items-center cursor-pointer focus-within:outline"><L.Upload size={16}/>Cargar copia<input type="file" accept=".json,application/json" className="sr-only" onChange={cargar}/></label>
+    <button className="in !w-auto" onClick={()=>setAsk('borrar')}>Borrar datos</button>
+    
+   </div>
+   {ask&&<div className="bg-red-50 border border-red-300 rounded-lg p-3">{ask==='importar'?'La copia sustituirá todos los datos de este dispositivo.':ask==='borrar'?'Se borrarán todos los registros y quedará solo tu lista de clientes.':'Los ejemplos sustituirán todos tus datos.'} <button className="font-bold text-red-700 mx-3" onClick={confirm}>Confirmar</button><button onClick={()=>setAsk('')}>Cancelar</button></div>}
+   {msg&&<p role="status" className="text-teal-800">{msg}</p>}
+   {tab==='panel'&&<>
+    <Trimestres db={db} setDb={setDb}/>
+    <Grid><Card strong t="Balance neto" v={eur(balance)} s="Emitido + recaudado − compras, con impuestos" I={L.Scale}/><Card t="Facturación emitida neta" v={eur(T(E,'base'))} s="Sin IVA" I={L.FileText}/><Card t="Compras netas" v={eur(T(C,'base'))} s="Sin IVA ni R.E." I={L.ShoppingCart}/><Card t="Total recaudaciones" v={eur(rc(R))} I={L.Coins}/></Grid>
+    {['Snack','Café'].map(k=><section key={k} className="space-y-2"><h2 className="font-bold text-lg">{k}</h2><div className="grid gap-3 sm:grid-cols-3"><Card t={'Facturación emitida neta '+k} v={eur(T(E.filter(x=>x.linea===k),'base'))}/><Card t={'Compras netas '+k} v={eur(T(C.filter(x=>x.cat===k),'base'))}/><Card t={'Recaudado '+k} v={eur(rc(R,k))}/></div></section>)}
+    {E.some(x=>!x.linea)&&<p className="border border-red-300 bg-red-50 rounded-lg p-3">Hay {eur(T(E.filter(x=>!x.linea),'base'))} netos en facturas emitidas sin categoría. Edítalas en Facturas emitidas para asignarlas a Snack o Café.</p>}
+    <h2 className="font-bold text-lg">Impuestos</h2>
+    <Grid><Card t="IVA repercutido" v={eur(T(E,'cuota'))} s="Solo facturas emitidas"/><Card t="IVA soportado café" v={eur(T(cafe,'cuota'))}/><Card t="IVA soportado snack" v={eur(T(snack,'cuota'))} s="Con R.E., en general no deducible"/><Card t="Recargo de equivalencia" v={eur(T(snack,'re'))}/></Grid>
+    <section className="bg-white border border-slate-200 rounded-xl p-4"><h2 className="font-bold text-lg mb-1">Recaudado por máquina</h2><p className="text-sm mb-3"><span className="text-[#7fab55]">■</span> Snack <span className="ml-3 text-[#f6c344]">■</span> Café</p>
+     {porMaq.map(m=><div key={m.id} className="mb-3"><div className="flex justify-between"><span>{m.nombre}</span><b>{eur(m.c+m.s)}</b></div><div className="flex h-4 bg-slate-100 rounded overflow-hidden" title={`Café ${eur(m.c)}, Snack ${eur(m.s)}`}><div className="bg-[#7fab55]" style={{width:m.s/max*100+'%'}}/><div className="bg-[#f6c344]" style={{width:m.c/max*100+'%'}}/></div></div>)}</section></>}
+   {tab==='emitidas'&&<><Grid><Card t="Base imponible" v={eur(T(E,'base'))}/><Card t="IVA repercutido" v={eur(T(E,'cuota'))}/><Card strong t="Total emitido" v={eur(T(E,'total'))}/></Grid>{form}
+    <Table head={['Fecha','Categoría','Nº','Cliente / concepto','Base','IVA %','Cuota','Total']} onEdit={onEdit} onDel={del} rows={E.map(x=>{const c=calc(x);return[x,[fecha(x.fecha),x.linea||'Sin asignar',x.numero,x.quien,eur(c.base),x.iva+' %',eur(c.cuota),eur(c.total)]]})}/></>}
+   {tab==='compras'&&<>{[['Café',cafe],['Snack',snack]].map(([t,a])=><Grid key={t}><Card t={'Base '+t} v={eur(T(a,'base'))}/><Card t={'IVA '+t} v={eur(T(a,'cuota'))}/>{t==='Snack'&&<Card t="R.E. Snack" v={eur(T(a,'re'))}/>}<Card t={'Total '+t} v={eur(T(a,'total'))}/></Grid>)}<Card strong t="Total compras" v={eur(T(C,'total'))}/>{form}
+    <Table head={['Fecha','Categoría','Nº','Proveedor','Base','IVA %','Cuota','R.E.','Total']} onEdit={onEdit} onDel={del} rows={C.map(x=>{const c=calc(x);return[x,[fecha(x.fecha),x.cat,x.numero,x.quien,eur(c.base),x.iva+' %',eur(c.cuota),x.cat==='Snack'?eur(c.re):'',eur(c.total)]]})}/></>}
+   {tab==='beneficios'&&<Trimestres db={db} setDb={setDb} detalle/>}
+   {tab==='recaudaciones'&&<><F t="Filtrar por máquina"><select className="in max-w-xs" value={maq} onChange={e=>setMaq(e.target.value)}><option value="">Todas las máquinas</option>{db.maquinas.map(m=><option key={m.id} value={m.id}>{m.nombre}</option>)}</select></F>
+    <Grid><Card t="Café" v={eur(rc(RM,'Café'))} I={L.Coffee}/><Card t="Snack" v={eur(rc(RM,'Snack'))} I={L.Cookie}/><Card strong t="Total recaudado" v={eur(rc(RM))}/></Grid><Machines db={db} setDb={setDb}/>{form}
+    <Table head={['Fecha','Máquina / punto de venta','Categoría','Importe']} onEdit={onEdit} onDel={del} rows={RM.map(x=>[x,[fecha(x.fecha),name(x.maq),x.cat,eur(x.importe)]])}/></>}
+  </main></div>}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script></body></html>
