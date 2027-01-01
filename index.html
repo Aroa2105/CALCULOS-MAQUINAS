@@ -11,7 +11,7 @@
 <script>window.react=window.React</script>
 <script src="https://cdn.jsdelivr.net/npm/lucide-react@0.383.0/dist/umd/lucide-react.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
-<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{background:#f7f7f5;color:#161616;font-family:'Atkinson Hyperlegible',system-ui,sans-serif}.in{border:1px solid #c5d1cd;border-radius:8px;padding:8px 10px;background:#fff;width:100%}td,th{padding:10px 12px;white-space:nowrap}</style>
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{background:#f7f7f5;color:#161616;font-family:'Atkinson Hyperlegible',system-ui,sans-serif}.in{border:1px solid #c5d1cd;border-radius:8px;padding:8px 10px;background:#fff;width:100%}td,th{padding:10px 12px;white-space:nowrap}.in{min-width:0;min-height:44px;font-size:16px}button{min-height:36px;touch-action:manipulation}@media(max-width:639px){.resp thead{display:none}.resp,.resp tbody,.resp tr,.resp td{display:block;width:100%}.resp tr{padding:6px 0;border-top:1px solid #0006}.resp td{display:flex;justify-content:space-between;align-items:center;gap:12px;white-space:normal;text-align:right;padding:4px 12px;overflow-wrap:anywhere}.resp td[data-l]::before{content:attr(data-l);font-weight:700;font-size:14px;text-align:left}}</style>
 </head><body><div id="root"></div>
 <script type="text/babel">
 const {useState,useEffect}=React, L=LucideReact;
@@ -76,9 +76,9 @@ function Form({tipo,maquinas,edit,save,cancel}){
   <div className="flex gap-2"><button className="bg-teal-800 text-white rounded-lg px-4 py-2 font-bold">{edit?'Guardar cambios':'Añadir'}</button>{edit&&<button type="button" onClick={cancel} className="px-4 py-2">Cancelar</button>}</div>
  </form>}
 
-const Table=({head,rows,onEdit,onDel})=><div className="overflow-x-auto bg-white border border-slate-200 rounded-xl"><table className="w-full text-left tabular-nums">
+const Table=({head,rows,onEdit,onDel})=><div className="overflow-x-auto bg-white border border-slate-200 rounded-xl"><table className="resp w-full text-left tabular-nums">
  <thead className="bg-slate-100 text-sm"><tr>{head.map(h=><th key={h}>{h}</th>)}<th>Acciones</th></tr></thead>
- <tbody>{rows.length?rows.map(([x,cells])=><tr key={x.id} className={"border-t border-black/20 "+tint(x.tipo==='emitidas'?x.linea:x.cat)}>{cells.map((c,i)=><td key={i}>{c}</td>)}<td><button onClick={()=>onEdit(x)} className="p-1 mr-2" aria-label="Editar"><L.Pencil size={17}/></button><Del on={()=>onDel(x.id)}/></td></tr>):<tr><td colSpan={head.length+1}>No hay registros en este periodo. Añade uno o cambia las fechas.</td></tr>}</tbody></table></div>;
+ <tbody>{rows.length?rows.map(([x,cells])=><tr key={x.id} className={"border-t border-black/20 "+tint(x.tipo==='emitidas'?x.linea:x.cat)}>{cells.map((c,i)=><td key={i} data-l={head[i]}>{c}</td>)}<td data-l="Acciones"><span><button onClick={()=>onEdit(x)} className="p-1 mr-4" aria-label="Editar"><L.Pencil size={20}/></button><Del on={()=>onDel(x.id)}/></span></td></tr>):<tr><td colSpan={head.length+1}>No hay registros en este periodo. Añade uno o cambia las fechas.</td></tr>}</tbody></table></div>;
 
 function Machines({db,setDb}){
  const[n,setN]=useState('');
@@ -98,8 +98,8 @@ function Trimestres({db,setDb,detalle}){
   const ing=r2(base(E)+rec('Snack')+rec('Café')),com=base(C);
   return[ben('Snack'),ben('Café'),ing,com,r2(ing-com)]};
  const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
- const tabla=(primera,filas)=><div className="overflow-x-auto bg-white border-2 border-black rounded-xl"><table className="w-full text-right tabular-nums"><thead><tr><th className="text-left">{primera}</th><th className="bg-[#7fab55]">Beneficio Snack</th><th className="bg-[#f6c344]">Beneficio Café</th><th>Ingresos netos</th><th>Compras netas</th><th>Beneficio neto</th></tr></thead>
-   <tbody>{filas.map(([t,q,total])=><tr key={t} className={"border-t border-black/20 "+(total?'font-bold bg-slate-100':'')}><td className="text-left">{t}</td>{calcQ(q).map((v,i)=><td key={i} className={(i===4?'font-bold text-lg ':'')+(v<0?'text-red-700':'')}>{eur(v)}</td>)}</tr>)}</tbody></table></div>;
+ const tabla=(primera,filas)=><div className="overflow-x-auto bg-white border-2 border-black rounded-xl"><table className="resp w-full text-right tabular-nums"><thead><tr><th className="text-left">{primera}</th><th className="bg-[#7fab55]">Beneficio Snack</th><th className="bg-[#f6c344]">Beneficio Café</th><th>Ingresos netos</th><th>Compras netas</th><th>Beneficio neto</th></tr></thead>
+   <tbody>{filas.map(([t,q,total])=><tr key={t} className={"border-t border-black/20 "+(total?'font-bold bg-slate-100':'')}><td className="text-left" data-l={primera}>{t}</td>{calcQ(q).map((v,i)=><td key={i} data-l={['Beneficio Snack','Beneficio Café','Ingresos netos','Compras netas','Beneficio neto'][i]} className={(i===4?'font-bold text-lg ':'')+(v<0?'text-red-700':'')}>{eur(v)}</td>)}</tr>)}</tbody></table></div>;
  const meses=ns=>ns.map(n=>[MESES[n-1],[n]]);
  const T=[0,1,2,3].map(i=>[1,2,3].map(n=>i*3+n));
  return <section className="space-y-3"><h2 className="font-bold text-lg">Beneficio neto por trimestre (sin impuestos)</h2>
@@ -110,6 +110,13 @@ function Trimestres({db,setDb,detalle}){
    {tabla('Mes',[...meses(T.flat()),['Total año',null,true]])}
    {T.map((ns,i)=><div key={i} className="space-y-2 pt-3"><h2 className="font-bold text-lg">Trimestre {i+1}</h2>{tabla('Mes',[...meses(ns),['Total T'+(i+1),ns,true]])}</div>)}</>}
  </section>}
+
+function Barra({m,max}){
+ const[v,setV]=useState('');
+ const parte=(k,importe,color)=>importe>0&&<button type="button" aria-label={k+' '+eur(importe)} title={k+': '+eur(importe)} className={"h-full "+color+(v===k?' brightness-90':'')} style={{width:importe/max*100+'%',minWidth:14,minHeight:0}} onPointerEnter={e=>e.pointerType==='mouse'&&setV(k)} onPointerLeave={e=>e.pointerType==='mouse'&&setV('')} onClick={()=>setV(k)} onFocus={()=>setV(k)} onBlur={()=>setV('')}/>;
+ return <div className="mb-2"><div className="flex justify-between gap-3"><span>{m.nombre}</span><b>{eur(m.c+m.s)}</b></div>
+  <div className="flex h-7 bg-slate-100 rounded overflow-hidden">{parte('Snack',m.s,'bg-[#7fab55]')}{parte('Café',m.c,'bg-[#f6c344]')}</div>
+  <p className="h-6 text-sm font-bold" aria-live="polite">{v&&v+': '+eur(v==='Snack'?m.s:m.c)}</p></div>}
 
 function App(){
  const[db,setDb]=useState(load),[tab,setTab]=useState('panel'),[edit,setEdit]=useState(null),[ini,setIni]=useState(''),[fin,setFin]=useState(''),[maq,setMaq]=useState(''),[ask,setAsk]=useState(''),[msg,setMsg]=useState(''),[dl,setDl]=useState(null);
@@ -145,14 +152,14 @@ function App(){
  const balance=r2(T(E,'total')+rc(R)-T(C,'total'));
  const porMaq=db.maquinas.map(m=>({...m,c:rc(R.filter(x=>x.maq===m.id),'Café'),s:rc(R.filter(x=>x.maq===m.id),'Snack')}));
  const max=Math.max(1,...porMaq.map(m=>m.c+m.s));
- return <div className="md:flex min-h-screen">
-  <nav className="md:w-56 shrink-0 bg-white border-b md:border-r border-slate-200 p-3">
+ return <div className="lg:flex min-h-screen">
+  <nav className="lg:w-56 shrink-0 bg-white border-b lg:border-r border-slate-200 p-3 lg:sticky lg:top-0 lg:self-start lg:h-screen">
    <div className="flex items-center gap-2 font-bold text-lg mb-3"><L.Coffee className="text-teal-800"/>Vending</div>
-   <div className="flex md:flex-col gap-1 overflow-x-auto">{tabs.map(([k,t,I])=><button key={k} onClick={()=>{setTab(k);setEdit(null);setMsg('')}} className={"flex gap-2 items-center rounded-lg px-3 py-2 whitespace-nowrap "+(tab===k?'bg-teal-800 text-white':'hover:bg-slate-100')}><I size={18}/>{t}</button>)}</div>
+   <div className="grid grid-cols-5 lg:flex lg:flex-col gap-1">{tabs.map(([k,t,I])=><button key={k} onClick={()=>{setTab(k);setEdit(null);setMsg('')}} className={"flex flex-col sm:flex-row gap-1 sm:gap-2 items-center justify-center lg:justify-start rounded-lg px-1 sm:px-2 lg:px-3 py-2 text-[11px] sm:text-sm lg:text-base leading-tight text-center lg:text-left "+(tab===k?'bg-teal-800 text-white':'hover:bg-slate-100')}><I size={18}/>{t}</button>)}</div>
   </nav>
-  <main className="flex-1 min-w-0 p-4 md:p-6 space-y-4">
+  <main className="flex-1 min-w-0 max-w-7xl mx-auto p-3 sm:p-4 lg:p-6 space-y-4">
    <h1 className="text-2xl font-bold">{tabs.find(t=>t[0]===tab)[1]}</h1>
-   <div className="flex flex-wrap gap-3 items-end">
+   <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
     <F t="Mes"><input type="month" className="in" onChange={e=>month(e.target.value)}/></F>
     <F t="Desde"><input type="date" className="in" value={ini} onChange={e=>setIni(e.target.value)}/></F>
     <F t="Hasta"><input type="date" className="in" value={fin} onChange={e=>setFin(e.target.value)}/></F>
@@ -173,7 +180,7 @@ function App(){
     <h2 className="font-bold text-lg">Impuestos</h2>
     <Grid><Card t="IVA repercutido" v={eur(T(E,'cuota'))} s="Solo facturas emitidas"/><Card t="IVA soportado café" v={eur(T(cafe,'cuota'))}/><Card t="IVA soportado snack" v={eur(T(snack,'cuota'))} s="Con R.E., en general no deducible"/><Card t="Recargo de equivalencia" v={eur(T(snack,'re'))}/></Grid>
     <section className="bg-white border border-slate-200 rounded-xl p-4"><h2 className="font-bold text-lg mb-1">Recaudado por máquina</h2><p className="text-sm mb-3"><span className="text-[#7fab55]">■</span> Snack <span className="ml-3 text-[#f6c344]">■</span> Café</p>
-     {porMaq.map(m=><div key={m.id} className="mb-3"><div className="flex justify-between"><span>{m.nombre}</span><b>{eur(m.c+m.s)}</b></div><div className="flex h-4 bg-slate-100 rounded overflow-hidden" title={`Café ${eur(m.c)}, Snack ${eur(m.s)}`}><div className="bg-[#7fab55]" style={{width:m.s/max*100+'%'}}/><div className="bg-[#f6c344]" style={{width:m.c/max*100+'%'}}/></div></div>)}</section></>}
+     {porMaq.map(m=><Barra key={m.id} m={m} max={max}/>)}</section></>}
    {tab==='emitidas'&&<><Grid><Card t="Base imponible" v={eur(T(E,'base'))}/><Card t="IVA repercutido" v={eur(T(E,'cuota'))}/><Card strong t="Total emitido" v={eur(T(E,'total'))}/></Grid>{form}
     <Table head={['Fecha','Categoría','Nº','Cliente / concepto','Base','IVA %','Cuota','Total']} onEdit={onEdit} onDel={del} rows={E.map(x=>{const c=calc(x);return[x,[fecha(x.fecha),x.linea||'Sin asignar',x.numero,x.quien,eur(c.base),x.iva+' %',eur(c.cuota),eur(c.total)]]})}/></>}
    {tab==='compras'&&<>{[['Café',cafe],['Snack',snack]].map(([t,a])=><Grid key={t}><Card t={'Base '+t} v={eur(T(a,'base'))}/><Card t={'IVA '+t} v={eur(T(a,'cuota'))}/>{t==='Snack'&&<Card t="R.E. Snack" v={eur(T(a,'re'))}/>}<Card t={'Total '+t} v={eur(T(a,'total'))}/></Grid>)}<Card strong t="Total compras" v={eur(T(C,'total'))}/>{form}
